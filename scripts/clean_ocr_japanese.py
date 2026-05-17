@@ -18,8 +18,19 @@ KANJI_NAME = re.compile(r"[一-龯々]{2,6}")
 RUBY_CONTAMINATION = re.compile(r"[一-龯々][ぁ-ゖ]{1,4}[一-龯々]|[一-龯々]{1,3}[ぁ-ゖ]{2,}")
 SECTION_MARKER = re.compile(r"^\s*([0-9０-９一二三四五六七八九十]{1,3})\s*$")
 INLINE_RUBY_BETWEEN_KANJI = re.compile(r"(?<=[一-龯々])([ぁ-ゖァ-ヴー]{2,8})(?=[一-龯々])")
-INLINE_ONE_KANA_BEFORE_PARTICLE = re.compile(r"(?<=[一-龯々])([ぁ-ゖァ-ヴー])([のはがをにへとでもや])(?=[一-龯々])")
 PARTICLE_LIKE = set("のはがをにへとでもや")
+OKURIGANA_LIKE_ENDINGS = (
+    "した",
+    "して",
+    "する",
+    "され",
+    "ない",
+    "たい",
+    "ます",
+    "ません",
+    "た",
+    "だ",
+)
 
 
 def normalize_digits(text: str) -> str:
@@ -50,18 +61,12 @@ def strip_inline_ruby(line: str) -> tuple[str, list[str]]:
 
     def between_repl(match: re.Match[str]) -> str:
         text = match.group(1)
-        if text[-1] in PARTICLE_LIKE:
+        if text[-1] in PARTICLE_LIKE or text.endswith(OKURIGANA_LIKE_ENDINGS):
             return text
         removed.append(text)
         return ""
 
     cleaned = INLINE_RUBY_BETWEEN_KANJI.sub(between_repl, line)
-    if removed:
-        def one_kana_repl(match: re.Match[str]) -> str:
-            removed.append(match.group(1))
-            return match.group(2)
-
-        cleaned = INLINE_ONE_KANA_BEFORE_PARTICLE.sub(one_kana_repl, cleaned)
     return cleaned, removed
 
 

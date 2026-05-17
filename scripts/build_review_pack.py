@@ -128,6 +128,12 @@ def write_glossary_review(output_dir: Path, review_dir: Path) -> None:
     inline_ruby_src = output_dir / "logs" / "ruby_inline_review.csv"
     inline_ruby_dst = review_dir / "ruby_inline_review.csv"
     inline_ruby_copied = copy_if_exists(inline_ruby_src, inline_ruby_dst)
+    corrections_applied_src = output_dir / "logs" / "ocr_corrections_applied.csv"
+    corrections_applied_dst = review_dir / "ocr_corrections_applied.csv"
+    corrections_applied_copied = copy_if_exists(corrections_applied_src, corrections_applied_dst)
+    corrections_review_src = output_dir / "logs" / "ocr_corrections_review.csv"
+    corrections_review_dst = review_dir / "ocr_corrections_review.csv"
+    corrections_review_copied = copy_if_exists(corrections_review_src, corrections_review_dst)
     lines = ["# 术语表复核", ""]
     if not copied:
         lines.append("- 未找到 `05_glossary/glossary_candidates.csv`。")
@@ -157,6 +163,10 @@ def write_glossary_review(output_dir: Path, review_dir: Path) -> None:
         lines.append("- 已复制合并后的振假名审阅表：`ruby_candidates_grouped.csv`。优先看这份。")
     if inline_ruby_copied:
         lines.append("- 已复制 clean 阶段文本内剥离的振假名记录：`ruby_inline_review.csv`。")
+    if corrections_applied_copied:
+        lines.append("- 已复制自动 OCR 校正记录：`ocr_corrections_applied.csv`。")
+    if corrections_review_copied:
+        lines.append("- 已复制 OCR 校正待复核提醒：`ocr_corrections_review.csv`。")
     (review_dir / "glossary_review.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -179,6 +189,8 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         ("ruby_candidates.csv", "OCR 几何阶段剥离出正文的振假名候选。"),
         ("ruby_candidates_grouped.csv", "按相邻位置合并后的振假名候选，优先审阅这份。"),
         ("ruby_inline_review.csv", "clean 阶段从同一行文本中剥离的内嵌振假名记录。"),
+        ("ocr_corrections_applied.csv", "自动应用的 OCR 日文校正，如促音、长音、固定名。"),
+        ("ocr_corrections_review.csv", "未自动修改、但建议人工留意的促音/长音/标点候选。"),
         ("glossary_candidates.csv", "自动抽取的人名/术语候选，需要人工确认。"),
         ("wiki_glossary_candidates.csv", "从 wiki 预填充的人名/术语候选，需要人工确认。"),
         ("glossary_draft.csv", "已自动填入译名草案的初版术语表，优先复核这份。"),
@@ -239,6 +251,8 @@ def main() -> None:
     copy_if_exists(output_dir / "logs" / "ruby_candidates.csv", review_dir / "ruby_candidates.csv")
     copy_if_exists(output_dir / "logs" / "ruby_candidates_grouped.csv", review_dir / "ruby_candidates_grouped.csv")
     copy_if_exists(output_dir / "logs" / "ruby_inline_review.csv", review_dir / "ruby_inline_review.csv")
+    copy_if_exists(output_dir / "logs" / "ocr_corrections_applied.csv", review_dir / "ocr_corrections_applied.csv")
+    copy_if_exists(output_dir / "logs" / "ocr_corrections_review.csv", review_dir / "ocr_corrections_review.csv")
     copy_if_exists(output_dir / "00_manifest" / "chapter_boundaries.json", review_dir / "chapter_boundaries.json")
     write_low_confidence(output_dir, review_dir, args.confidence_threshold)
     write_chapter_summary(output_dir, review_dir)

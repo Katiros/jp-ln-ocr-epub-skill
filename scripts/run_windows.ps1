@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet("doctor", "scan", "ocr", "clean", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
+    [ValidateSet("doctor", "scan", "ocr", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
     [string]$Step,
 
     [string]$Config = "assets\config.example.yaml",
@@ -60,6 +60,13 @@ switch ($Step) {
         & $PythonExe "scripts\detect_chapters.py" `
             --input-dir (Join-Path $OutputDir "04_cleaned_jp") `
             --output (Join-Path $OutputDir "00_manifest\chapter_boundaries.json")
+    }
+    "correct-ocr" {
+        if (-not $OutputDir) { throw "OutputDir is required for correct-ocr." }
+        & $PythonExe "scripts\correct_ocr_japanese.py" `
+            --input (Join-Path $OutputDir "04_cleaned_jp") `
+            --output-dir (Join-Path $OutputDir "04_corrected_jp") `
+            --report (Join-Path $OutputDir "logs\ocr_corrections.csv")
     }
     "merge-chapters" {
         if (-not $OutputDir) { throw "OutputDir is required for merge-chapters." }
@@ -146,8 +153,12 @@ switch ($Step) {
             --output-dir (Join-Path $OutputDir "04_cleaned_jp") `
             --glossary-csv (Join-Path $OutputDir "05_glossary\glossary_candidates.csv") `
             --warnings-md (Join-Path $OutputDir "logs\cleanup_warnings.md")
+        & $PythonExe "scripts\correct_ocr_japanese.py" `
+            --input (Join-Path $OutputDir "04_cleaned_jp") `
+            --output-dir (Join-Path $OutputDir "04_corrected_jp") `
+            --report (Join-Path $OutputDir "logs\ocr_corrections.csv")
         & $PythonExe "scripts\detect_chapters.py" `
-            --input-dir (Join-Path $OutputDir "04_cleaned_jp") `
+            --input-dir (Join-Path $OutputDir "04_corrected_jp") `
             --output (Join-Path $OutputDir "00_manifest\chapter_boundaries.json")
         $draftArgs = @(
             "scripts\draft_glossary.py",
@@ -162,14 +173,14 @@ switch ($Step) {
             --output (Join-Path $OutputDir "05_glossary\glossary_for_translation.txt") `
             --rejected-csv (Join-Path $OutputDir "05_glossary\glossary_for_translation_rejected.csv")
         & $PythonExe "scripts\merge_chapter_pages.py" `
-            --input-dir (Join-Path $OutputDir "04_cleaned_jp") `
+            --input-dir (Join-Path $OutputDir "04_corrected_jp") `
             --boundaries (Join-Path $OutputDir "00_manifest\chapter_boundaries.json") `
-            --output-dir (Join-Path $OutputDir "04_cleaned_jp") `
+            --output-dir (Join-Path $OutputDir "04_corrected_jp") `
             --chapter $Chapter
         $prefix = "ch{0:D3}" -f $Chapter
         & $PythonExe "scripts\export_docx_chapter.py" `
             --title ("Chapter {0}" -f $Chapter) `
-            --jp (Join-Path $OutputDir ("04_cleaned_jp\chapter_{0:D2}.jp.md" -f $Chapter)) `
+            --jp (Join-Path $OutputDir ("04_corrected_jp\chapter_{0:D2}.jp.md" -f $Chapter)) `
             --output-dir (Join-Path $OutputDir "chapters") `
             --prefix $prefix
         & $PythonExe "scripts\write_output_readme.py" --output-dir $OutputDir

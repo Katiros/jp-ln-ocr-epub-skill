@@ -210,11 +210,32 @@ logs/ruby_inline_review.csv             clean 阶段从正文内剥离的振假�
 
 clean 阶段还会做一层保守兜底：遇到 `上かみ条じょう当とう麻ま` 这类“假名夹在汉字之间”的 OCR 结果，会把假名剥离成 `上条当麻`，并把原文、清洗后文本、剥离内容写入 `logs/ruby_inline_review.csv`。这份文件是复核用的；翻译默认使用清洗后的正文。
 
-### 4. 检测章节边界
+### 4. 校正 OCR 日文
+
+PaddleOCR 对竖排小说常见的问题是漏掉促音 `っ`、长音 `ー` 和句号。清洗后建议再跑一层保守校正：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\correct_ocr_japanese.py `
+  --input 输出目录\04_cleaned_jp `
+  --output-dir 输出目录\04_corrected_jp `
+  --report 输出目录\logs\ocr_corrections.csv
+```
+
+会生成：
+
+```text
+04_corrected_jp/                         校正后的日文，翻译前优先使用
+logs/ocr_corrections_applied.csv         已自动应用的校正
+logs/ocr_corrections_review.csv          只提示人工复核的候选
+```
+
+例如 `出られなかた` 会校正为 `出られなかった。`，`アレイスタ=クロウリ` 会校正为 `アレイスター=クロウリー`。不确定的标点和长音不会强行全改，只会进入 review 表。
+
+### 5. 检测章节边界
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\detect_chapters.py `
-  --input-dir 输出目录\04_cleaned_jp `
+  --input-dir 输出目录\04_corrected_jp `
   --output 输出目录\00_manifest\chapter_boundaries.json
 ```
 
@@ -496,7 +517,7 @@ DeepSeek 会把它当译名参考，不是字符串替换。翻译 prompt 会提
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\deepseek_translate.py `
-  --input 输出目录\04_cleaned_jp\chapter_01.jp.md `
+  --input 输出目录\04_corrected_jp\chapter_01.jp.md `
   --output 输出目录\06_translated_zh\chapter_01.zh.md `
   --glossary 输出目录\05_glossary\glossary_for_translation.txt
 ```
@@ -522,7 +543,7 @@ README_OUTPUTS.md
 ```powershell
 .\.venv\Scripts\python.exe scripts\export_docx_chapter.py `
   --title "第一章 白与黑的景色中" `
-  --jp 输出目录\04_cleaned_jp\chapter_01.jp.md `
+  --jp 输出目录\04_corrected_jp\chapter_01.jp.md `
   --zh 输出目录\06_translated_zh\chapter_01.zh.md `
   --output-dir 输出目录\chapters `
   --prefix ch001
@@ -579,7 +600,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
 这个步骤会自动执行：
 
 ```text
-scan -> OCR -> clean -> detect-chapters -> draft glossary -> translation glossary -> merge chapter -> export DOCX -> README_OUTPUTS -> 08_review -> cleanup
+scan -> OCR -> clean -> correct-ocr -> detect-chapters -> draft glossary -> translation glossary -> merge chapter -> export DOCX -> README_OUTPUTS -> 08_review -> cleanup
 ```
 
 它默认只生成 OCR 审阅稿，不会调用 DeepSeek 翻译，也不会制作 EPUB。
@@ -651,6 +672,7 @@ AGENT_CHECKLIST.json
 02_ocr_raw/        PaddleOCR 紧凑 JSON
 03_ordered_jp/     按竖排顺序恢复后的每页日文
 04_cleaned_jp/     清洗后的日文和章节合并稿
+04_corrected_jp/   修正促音、长音、固定名后的日文，翻译优先使用
 05_glossary/       术语候选/术语表
 06_translated_zh/  中文译文
 08_review/         人工复核中心
@@ -666,6 +688,8 @@ chapters/
 README_OUTPUTS.md
 logs/quality_report.md
 logs/cleanup_warnings.md
+logs/ocr_corrections_applied.csv
+logs/ocr_corrections_review.csv
 ```
 
 ## 不会提交到 GitHub 的文件
@@ -683,6 +707,7 @@ workspace/
 02_ocr_raw/
 03_ordered_jp/
 04_cleaned_jp/
+04_corrected_jp/
 05_glossary/
 06_translated_zh/
 08_review/

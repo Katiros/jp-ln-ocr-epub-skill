@@ -38,6 +38,10 @@ ocr:
   skip_illustrations: true
   confidence_threshold: 0.82
   ruby_mode: extract
+  retry:
+    enabled: true
+    text_ratio_threshold: 0.65
+    min_reference_chars: 260
   preprocess:
     deskew: true
     denoise: true

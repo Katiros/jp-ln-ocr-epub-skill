@@ -44,6 +44,7 @@ def write_low_confidence(output_dir: Path, review_dir: Path, threshold: float) -
     low_pages = []
     error_pages = []
     review_pages = []
+    blocking_pages = []
     for page in pages:
         conf = page.get("mean_confidence")
         status = page.get("ocr_status")
@@ -54,11 +55,14 @@ def write_low_confidence(output_dir: Path, review_dir: Path, threshold: float) -
             error_pages.append(page)
         if kind in {"unknown", "chapter", "toc", "copyright"}:
             review_pages.append(page)
+        if page.get("ocr_blocking_review"):
+            blocking_pages.append(page)
 
     lines.append(f"- OCR 置信度阈值：`{threshold}`")
     lines.append(f"- 低置信度页面数：`{len(low_pages)}`")
     lines.append(f"- OCR 错误页面数：`{len(error_pages)}`")
     lines.append(f"- 建议复核页面数：`{len(review_pages)}`")
+    lines.append(f"- 重识别后仍阻断翻译的页面数：`{len(blocking_pages)}`")
     lines.append("")
 
     def add_pages(title: str, items: list[dict[str, Any]]) -> None:
@@ -82,6 +86,7 @@ def write_low_confidence(output_dir: Path, review_dir: Path, threshold: float) -
 
     add_pages("低置信度页面", low_pages)
     add_pages("OCR 错误页面", error_pages)
+    add_pages("重识别后仍需人工处理，禁止直接翻译", blocking_pages)
     add_pages("页面类型建议复核", review_pages)
     (review_dir / "low_confidence_pages.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -134,6 +139,12 @@ def write_glossary_review(output_dir: Path, review_dir: Path) -> None:
     corrections_review_src = output_dir / "logs" / "ocr_corrections_review.csv"
     corrections_review_dst = review_dir / "ocr_corrections_review.csv"
     corrections_review_copied = copy_if_exists(corrections_review_src, corrections_review_dst)
+    retry_report_src = output_dir / "logs" / "ocr_retry_report.md"
+    retry_report_dst = review_dir / "ocr_retry_report.md"
+    retry_report_copied = copy_if_exists(retry_report_src, retry_report_dst)
+    retry_csv_src = output_dir / "logs" / "ocr_retry_report.csv"
+    retry_csv_dst = review_dir / "ocr_retry_report.csv"
+    retry_csv_copied = copy_if_exists(retry_csv_src, retry_csv_dst)
     lines = ["# 术语表复核", ""]
     if not copied:
         lines.append("- 未找到 `05_glossary/glossary_candidates.csv`。")
@@ -167,6 +178,8 @@ def write_glossary_review(output_dir: Path, review_dir: Path) -> None:
         lines.append("- 已复制自动 OCR 校正记录：`ocr_corrections_applied.csv`。")
     if corrections_review_copied:
         lines.append("- 已复制 OCR 校正待复核提醒：`ocr_corrections_review.csv`。")
+    if retry_report_copied and retry_csv_copied:
+        lines.append("- 已复制 OCR 自动重识别报告：`ocr_retry_report.md` 与 `ocr_retry_report.csv`。仍标为 `blocking_review` 的页面禁止直接翻译。")
     (review_dir / "glossary_review.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -191,6 +204,8 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         ("ruby_inline_review.csv", "clean 阶段从同一行文本中剥离的内嵌振假名记录。"),
         ("ocr_corrections_applied.csv", "自动应用的 OCR 日文校正，如促音、长音、固定名。"),
         ("ocr_corrections_review.csv", "未自动修改、但建议人工留意的促音/长音/标点候选。"),
+        ("ocr_retry_report.md", "低置信度或疑似缺字页面的自动重识别结果，含翻译阻断状态。"),
+        ("ocr_retry_report.csv", "每页重识别前后字数、置信度和所选增强方案明细。"),
         ("glossary_candidates.csv", "自动抽取的人名/术语候选，需要人工确认。"),
         ("wiki_glossary_candidates.csv", "从 wiki 预填充的人名/术语候选，需要人工确认。"),
         ("glossary_draft.csv", "已自动填入译名草案的初版术语表，优先复核这份。"),
@@ -209,11 +224,12 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         "## 建议审阅顺序",
         "",
         "1. 打开 `low_confidence_pages.md`，先看低置信度和异常页面。",
-        "2. 打开 `cleanup_warnings.md`，检查疑似 ruby 混入和异常 OCR 行。",
-        "3. 打开 `chapter_boundaries_review.md`，确认章节边界是否正确。",
-        "4. 如果存在 `glossary_draft.csv`，优先复核这份初版术语表。",
-        "5. 如需追溯来源，再打开 `glossary_candidates.csv` 和 `wiki_glossary_candidates.csv`。",
-        "6. 打开 `docx_review_index.md`，进入 Word 文件校对 OCR 或译文。",
+        "2. 打开 `ocr_retry_report.md`，确认没有仍标为 `blocking_review` 的正文页。",
+        "3. 打开 `cleanup_warnings.md`，检查疑似 ruby 混入和异常 OCR 行。",
+        "4. 打开 `chapter_boundaries_review.md`，确认章节边界是否正确。",
+        "5. 如果存在 `glossary_draft.csv`，优先复核这份初版术语表。",
+        "6. 如需追溯来源，再打开 `glossary_candidates.csv` 和 `wiki_glossary_candidates.csv`。",
+        "7. 打开 `docx_review_index.md`，进入 Word 文件校对 OCR 或译文。",
         "",
         "## 文件说明",
         "",
@@ -253,6 +269,8 @@ def main() -> None:
     copy_if_exists(output_dir / "logs" / "ruby_inline_review.csv", review_dir / "ruby_inline_review.csv")
     copy_if_exists(output_dir / "logs" / "ocr_corrections_applied.csv", review_dir / "ocr_corrections_applied.csv")
     copy_if_exists(output_dir / "logs" / "ocr_corrections_review.csv", review_dir / "ocr_corrections_review.csv")
+    copy_if_exists(output_dir / "logs" / "ocr_retry_report.md", review_dir / "ocr_retry_report.md")
+    copy_if_exists(output_dir / "logs" / "ocr_retry_report.csv", review_dir / "ocr_retry_report.csv")
     copy_if_exists(output_dir / "00_manifest" / "chapter_boundaries.json", review_dir / "chapter_boundaries.json")
     write_low_confidence(output_dir, review_dir, args.confidence_threshold)
     write_chapter_summary(output_dir, review_dir)

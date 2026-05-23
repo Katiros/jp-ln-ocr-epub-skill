@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet("doctor", "scan", "ocr", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
+    [ValidateSet("doctor", "scan", "ocr", "retry-ocr", "apply-ocr-review", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
     [string]$Step,
 
     [string]$Config = "assets\config.example.yaml",
@@ -46,6 +46,24 @@ switch ($Step) {
         if ($StartPage -gt 0) { $args += @("--start-page", "$StartPage") }
         if ($EndPage -gt 0) { $args += @("--end-page", "$EndPage") }
         & $PythonExe @args
+        $retryArgs = @("scripts\retry_low_confidence_ocr.py", "--config", $Config)
+        if ($OutputDir) { $retryArgs += @("--output-dir", $OutputDir) }
+        if ($StartPage -gt 0) { $retryArgs += @("--start-page", "$StartPage") }
+        if ($EndPage -gt 0) { $retryArgs += @("--end-page", "$EndPage") }
+        & $PythonExe @retryArgs
+    }
+    "retry-ocr" {
+        $args = @("scripts\retry_low_confidence_ocr.py", "--config", $Config)
+        if ($OutputDir) { $args += @("--output-dir", $OutputDir) }
+        if ($StartPage -gt 0) { $args += @("--start-page", "$StartPage") }
+        if ($EndPage -gt 0) { $args += @("--end-page", "$EndPage") }
+        & $PythonExe @args
+    }
+    "apply-ocr-review" {
+        if (-not $OutputDir) { throw "OutputDir is required for apply-ocr-review." }
+        & $PythonExe "scripts\apply_ocr_retry_review.py" --output-dir $OutputDir
+        & $PythonExe "scripts\build_review_pack.py" --output-dir $OutputDir
+        & $PythonExe "scripts\write_agent_checklist.py" --output-dir $OutputDir
     }
     "clean" {
         if (-not $OutputDir) { throw "OutputDir is required for clean." }
@@ -148,6 +166,10 @@ switch ($Step) {
         if ($StartPage -gt 0) { $ocrArgs += @("--start-page", "$StartPage") }
         if ($EndPage -gt 0) { $ocrArgs += @("--end-page", "$EndPage") }
         & $PythonExe @ocrArgs
+        $retryArgs = @("scripts\retry_low_confidence_ocr.py", "--config", $Config, "--output-dir", $OutputDir)
+        if ($StartPage -gt 0) { $retryArgs += @("--start-page", "$StartPage") }
+        if ($EndPage -gt 0) { $retryArgs += @("--end-page", "$EndPage") }
+        & $PythonExe @retryArgs
         & $PythonExe "scripts\clean_ocr_japanese.py" `
             --input-dir (Join-Path $OutputDir "03_ordered_jp") `
             --output-dir (Join-Path $OutputDir "04_cleaned_jp") `

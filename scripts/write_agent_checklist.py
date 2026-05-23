@@ -12,6 +12,7 @@ from typing import Any
 CHECKS = [
     ("manifest", "00_manifest/manifest.json", "必须存在。记录输入页序、OCR 状态和断点信息。"),
     ("quality_report", "logs/quality_report.md", "OCR 后必须存在。用于人工检查低置信度页。"),
+    ("ocr_retry_report", "logs/ocr_retry_report.md", "OCR 后应存在。低置信度或明显缺字页面必须先自动重识别，仍失败的页面阻断翻译。"),
     ("ordered_jp", "03_ordered_jp", "OCR 后应包含 page_*.txt。"),
     ("cleaned_jp", "04_cleaned_jp", "clean 后应包含 page_*.txt，章节合并后应包含 chapter_*.jp.md。"),
     ("corrected_jp", "04_corrected_jp", "correct-ocr 后应存在。翻译前优先使用这份校正稿。"),
@@ -27,6 +28,7 @@ CHECKS = [
     ("chapter_boundaries", "00_manifest/chapter_boundaries.json", "detect-chapters 后应存在。"),
     ("review_readme", "08_review/README_REVIEW.md", "review-pack 后必须存在。人工复核入口。"),
     ("review_low_confidence", "08_review/low_confidence_pages.md", "review-pack 后必须存在。"),
+    ("review_ocr_retry", "08_review/ocr_retry_report.md", "review-pack 后应存在。确认没有 `blocking_review` 页面后才可翻译。"),
     ("review_cleanup_warnings", "08_review/cleanup_warnings.md", "review-pack 后必须存在。"),
     ("review_ruby_candidates", "08_review/ruby_candidates.csv", "review-pack 后应存在。OCR 阶段振假名剥离复核。"),
     ("review_ruby_grouped", "08_review/ruby_candidates_grouped.csv", "review-pack 后应存在。优先审阅的合并振假名表。"),
@@ -82,12 +84,34 @@ def build_checks(output_dir: Path) -> list[dict[str, Any]]:
         if row["key"] == "cleanup_warnings" and row["status"] == "MISSING" and review_cleanup.exists():
             row["status"] = "WARN"
             row["description"] += " 根目录日志缺失，但 08_review/cleanup_warnings.md 存在。"
+    manifest_path = output_dir / "00_manifest" / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        blocked = [
+            page for page in manifest.get("pages", [])
+            if page.get("ocr_blocking_review")
+        ]
+        if blocked:
+            rows.append(
+                {
+                    "key": "ocr_blocking_pages",
+                    "path": "00_manifest/manifest.json",
+                    "exists": True,
+                    "is_dir": False,
+                    "file_count": len(blocked),
+                    "size": manifest_path.stat().st_size,
+                    "status": "BLOCKED",
+                    "description": f"仍有 {len(blocked)} 页 OCR 重识别失败或内容明显不全，确认修复前不得进入翻译。",
+                }
+            )
     return rows
 
 
 def write_markdown(output_dir: Path, rows: list[dict[str, Any]], path: Path) -> None:
     missing = [row for row in rows if row["status"] in {"MISSING", "EMPTY"}]
     warnings = [row for row in rows if row["status"] == "WARN"]
+    blocked = [row for row in rows if row["status"] == "BLOCKED"]
+    blocked_pages = sum(int(row.get("file_count", 0)) for row in blocked)
     lines = [
         "# Agent Self-Check Checklist",
         "",
@@ -96,15 +120,18 @@ def write_markdown(output_dir: Path, rows: list[dict[str, Any]], path: Path) -> 
         f"- Output dir: `{output_dir}`",
         f"- Missing/empty checks: `{len(missing)}`",
         f"- Warnings: `{len(warnings)}`",
+        f"- Translation-blocking OCR pages: `{blocked_pages}`",
         "",
         "## 必须处理的问题",
         "",
     ]
-    if not missing:
+    if not missing and not blocked:
         lines.append("- 无。")
     else:
         for row in missing:
             lines.append(f"- [{row['status']}] `{row['path']}`：{row['description']}")
+        for row in blocked:
+            lines.append(f"- [BLOCKED] `{row['path']}`：{row['description']}")
     if warnings:
         lines.extend(["", "## 警告", ""])
         for row in warnings:
@@ -124,6 +151,7 @@ def write_markdown(output_dir: Path, rows: list[dict[str, Any]], path: Path) -> 
             "- 如果 `08_review/README_REVIEW.md` 缺失，必须先运行 `review-pack`。",
             "- 如果 `README_OUTPUTS.md` 缺失，必须先运行 `write-readme`。",
             "- 如果 `glossary_for_translation.txt` 缺失，翻译前必须先运行 `build-translation-glossary`。",
+            "- 如果有 `ocr_blocking_review=true` 页面，必须重新 OCR 或人工补正文，不能直接翻译。",
             "- 如果 `chapters/` 没有 Word 文件，不要声称已经生成 Word 审阅稿。",
             "- 如果 `06_translated_zh/` 为空，不要声称已经完成翻译。",
         ]

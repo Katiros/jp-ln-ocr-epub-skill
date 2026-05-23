@@ -187,6 +187,35 @@ logs/ruby_candidates_grouped.csv
 
 默认会把“小字号、纯假名、贴近正文列”的 OCR 框从正文流里剥离，避免振假名进入后续翻译。被剥离的内容不会丢失，会写入 `logs/ruby_candidates.csv` 和 `02_ocr_raw/ruby_candidates/` 供追溯；人工审阅时优先看 `logs/ruby_candidates_grouped.csv`，它会把相邻的 OCR 小框合并成更接近“一个词的振假名”的记录。如果你需要保留原始振假名进入 `03_ordered_jp/`，运行 OCR 时加 `--keep-ruby-candidates`。
 
+### 2.5. 自动重识别低质量页
+
+如果一页置信度低，或者相对于附近正文页识别出的字符数明显偏少，不能只把它列入报告后继续翻译。运行：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\retry_low_confidence_ocr.py `
+  --config config.yaml `
+  --output-dir 输出目录
+```
+
+脚本会对可疑页生成放大增强、灰度锐化、二值化版本，分别重跑 OCR，并选择恢复正文最完整的一份写回正式 OCR 输出。它会生成：
+
+```text
+01_preprocessed/ocr_retry/       重识别用增强图像
+02_ocr_raw/retry/                各增强方案的 OCR JSON
+logs/ocr_retry_report.md         中文重识别摘要
+logs/ocr_retry_report.csv        前后字符数与置信度明细
+```
+
+凡是首次 OCR 低于置信度阈值的页面，重跑后即使字数和置信度提高，也会先标为 `ocr_blocking_review=true`。原因很简单：补回字数并不能保证漏字已经消失。生成审阅包后，你在 `08_review/ocr_retry_report.csv` 中检查这些页；确认可用的行在 `decision` 列填写 `accept`，然后运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
+  -Step apply-ocr-review `
+  -OutputDir 输出目录
+```
+
+这个入口会同时刷新 `08_review/` 和 `AGENT_CHECKLIST.md`。没有被确认放行的 `blocking_review` 页面，不能直接送入翻译。仅因为字数偏少、但置信度本身正常的页面会标为 `length_review`，建议抽看原图，但不会自动硬阻断。
+
 ### 3. 清洗 OCR 并抽取术语候选
 
 把下面命令里的 `输出目录` 换成你 `config.yaml` 里的 `output.dir`。
@@ -600,7 +629,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
 这个步骤会自动执行：
 
 ```text
-scan -> OCR -> clean -> correct-ocr -> detect-chapters -> draft glossary -> translation glossary -> merge chapter -> export DOCX -> README_OUTPUTS -> 08_review -> cleanup
+scan -> OCR -> retry-ocr -> clean -> correct-ocr -> detect-chapters -> draft glossary -> translation glossary -> merge chapter -> export DOCX -> README_OUTPUTS -> 08_review -> cleanup
 ```
 
 它默认只生成 OCR 审阅稿，不会调用 DeepSeek 翻译，也不会制作 EPUB。
@@ -687,6 +716,7 @@ logs/              质量报告和警告
 chapters/
 README_OUTPUTS.md
 logs/quality_report.md
+logs/ocr_retry_report.md
 logs/cleanup_warnings.md
 logs/ocr_corrections_applied.csv
 logs/ocr_corrections_review.csv
@@ -731,6 +761,7 @@ assets/config.example.yaml
 
 - 扫描整本图片文件夹
 - PaddleOCR 批量识别
+- 低置信度/疑似缺字正文页自动增强重识别，并阻断未恢复页面进入翻译
 - 竖排从右到左排序
 - 生成 OCR 质量报告
 - 章节边界检测

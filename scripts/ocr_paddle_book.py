@@ -445,6 +445,7 @@ def write_quality_report(output_dir: Path, manifest: dict[str, Any], threshold: 
     lines = ["# OCR Quality Report", ""]
     low_conf = []
     review = []
+    blocking = []
     for page in manifest.get("pages", []):
         mean_conf = page.get("mean_confidence")
         kind = page.get("kind")
@@ -453,10 +454,13 @@ def write_quality_report(output_dir: Path, manifest: dict[str, Any], threshold: 
             low_conf.append(page)
         if kind in {"unknown", "chapter"} or status == "error":
             review.append(page)
+        if page.get("ocr_blocking_review"):
+            blocking.append(page)
     lines.append("## Summary")
     lines.append(f"- Pages: {manifest.get('page_count', len(manifest.get('pages', [])))}")
     lines.append(f"- Low confidence pages: {len(low_conf)}")
     lines.append(f"- Review candidate pages: {len(review)}")
+    lines.append(f"- Translation-blocking OCR pages: {len(blocking)}")
     lines.append("")
     lines.append("## Low Confidence Pages")
     if low_conf:
@@ -464,6 +468,17 @@ def write_quality_report(output_dir: Path, manifest: dict[str, Any], threshold: 
             lines.append(
                 f"- page {int(page.get('index', 0)):04d} `{page.get('file')}`: "
                 f"confidence={page.get('mean_confidence')}, kind={page.get('kind')}"
+            )
+    else:
+        lines.append("- None")
+    lines.append("")
+    lines.append("## Translation-Blocking OCR Pages")
+    if blocking:
+        for page in blocking:
+            lines.append(
+                f"- page {int(page.get('index', 0)):04d} `{page.get('file')}`: "
+                f"retry_status={page.get('ocr_retry_status')}, "
+                f"reasons={page.get('ocr_retry_blocking_reasons', [])}"
             )
     else:
         lines.append("- None")
@@ -479,7 +494,8 @@ def write_quality_report(output_dir: Path, manifest: dict[str, Any], threshold: 
         lines.append("- None")
     lines.append("")
     lines.append("## Next Step")
-    lines.append("Review `03_ordered_jp/` and this report before translation.")
+    lines.append("Run `retry_low_confidence_ocr.py` before translation when low-confidence pages exist.")
+    lines.append("Do not translate pages marked `ocr_blocking_review=true` until they are repaired or confirmed.")
     (logs / "quality_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

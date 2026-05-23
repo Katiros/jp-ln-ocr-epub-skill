@@ -69,7 +69,9 @@ When Codex and OpenClaw run on the same machine, both should call `.venv\Scripts
 Do not rush from OCR to translation or from translation to EPUB. Use explicit review gates:
 
 1. **OCR review gate**
-   - Produce raw OCR JSON, ordered Japanese text, and `quality_report.md`.
+   - Produce raw OCR JSON, ordered Japanese text, `quality_report.md`, and `ocr_retry_report.md`.
+   - Automatically retry low-confidence or suspiciously short body pages before review.
+   - Treat pages with `ocr_blocking_review=true` as translation blockers until repaired or explicitly confirmed by the user.
    - Stop for user review unless the user explicitly asks to continue.
    - Let the user correct OCR, page types, chapter splits, ruby handling, and glossary entries.
 
@@ -106,7 +108,24 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      python scripts/ocr_paddle_book.py --config config.yaml
      ```
 
-3. **Handle ruby/furigana**
+3. **Retry pages with missing body text**
+   - A low-confidence page with visibly little text is not merely a warning; rerun OCR before any cleanup or translation.
+   - Retry pages below the confidence threshold and body pages whose character count is abnormally small relative to nearby body pages.
+   - Keep enhanced images under `01_preprocessed/ocr_retry/` and variant raw output under `02_ocr_raw/retry/`.
+   - Save the chosen result back into `02_ocr_raw/page_*.json` and `03_ordered_jp/page_*.txt`.
+   - Generate `logs/ocr_retry_report.md` and `logs/ocr_retry_report.csv`.
+   - Command:
+     ```bash
+     python scripts/retry_low_confidence_ocr.py --config config.yaml --output-dir <output_dir>
+     ```
+   - Never translate pages still marked `ocr_blocking_review=true`.
+   - Initial low-confidence pages remain blocked even if an enhanced retry looks better. The user reviews them in `ocr_retry_report.csv`, enters `accept` in `decision` for usable pages, then runs:
+     ```bash
+     powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step apply-ocr-review -OutputDir <output_dir>
+     ```
+   - The wrapper refreshes `08_review/` and `AGENT_CHECKLIST.md` after applying decisions.
+
+4. **Handle ruby/furigana**
    - Ordinary pronunciation ruby may be removed from body text.
    - Ruby that changes meaning, names a character, or gives an alternate reading must be preserved in `glossary.yaml`.
    - Examples:
@@ -115,7 +134,7 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
    - Never silently merge ruby into the main text as `上かみ条じょう...`.
    - If automatic ruby separation is uncertain, preserve the original line in `uncertain_items.md` and keep the body text conservative.
 
-4. **Detect section markers and scene breaks**
+5. **Detect section markers and scene breaks**
    - Do not delete every isolated number as a page number.
    - Treat an isolated number near page corners as a likely page number.
    - Treat an isolated number inside the text flow, surrounded by whitespace or followed by new prose, as a section marker.
@@ -124,7 +143,7 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      ## 2
      ```
 
-5. **Build glossary candidates**
+6. **Build glossary candidates**
    - Extract likely person names, katakana names, terms joined by `=`, `＝`, `・`, and special ruby pairs.
    - Write candidates to `05_glossary/glossary_candidates.csv`.
    - If a relevant wiki is configured, use `scripts/import_wiki_glossary.py` to prefill `05_glossary/wiki_glossary_candidates.csv`.
@@ -132,17 +151,18 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
    - Treat wiki results as review candidates, not final truth; the user confirms `zh` and `status`.
    - Do not force final Chinese renderings automatically; mark them `pending_review`.
 
-6. **Rebuild paragraphs**
+7. **Rebuild paragraphs**
    - Remove page numbers, page headers, footers, and isolated center digits.
    - Preserve dialogue blocks and nested quote distinctions.
    - Merge across page breaks when the previous page ends mid-sentence or with an unclosed quote.
    - Keep chapter boundaries. If uncertain, use image filename ranges until the user confirms titles.
 
-7. **Stop for OCR review**
-   - Ask the user to inspect `03_ordered_jp`, page types in manifest, and `quality_report.md`.
+8. **Stop for OCR review**
+   - Ask the user to inspect `03_ordered_jp`, page types in manifest, `quality_report.md`, and `ocr_retry_report.md`.
+   - If any page is marked `ocr_blocking_review=true`, resolve it before translation.
    - Do not translate unreviewed OCR unless the user explicitly chooses a fast draft mode.
 
-8. **Generate chapter DOCX files**
+9. **Generate chapter DOCX files**
    - Create one DOCX per chapter for OCR source text.
    - Preserve original paragraph structure.
    - Use stable styles:
@@ -152,29 +172,29 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      - `OCR Warning`
      - `Illustration Ref`
 
-9. **Translate with DeepSeek**
+10. **Translate with DeepSeek**
    - Translate by chapter chunks, not isolated pages.
    - Include glossary, previous context, and chapter summary where useful.
    - Output translation plus new glossary candidates and OCR uncertainty notes.
    - Keep literary Chinese natural, not word-for-word.
 
-10. **Stop for translation review**
+11. **Stop for translation review**
    - Ask the user to inspect translated chapters and terminology.
    - Do not build EPUB before translation review unless explicitly requested.
 
-11. **Build EPUB**
+12. **Build EPUB**
    - If a template EPUB is provided, unpack it and preserve CSS, fonts, metadata structure, and cover conventions.
    - Replace or generate XHTML chapter files.
    - Generate/refresh TOC and spine.
    - Repack using EPUB zip rules: `mimetype` must be first and uncompressed.
 
-12. **Validate**
+13. **Validate**
    - Confirm all body pages have OCR output or explicit skip reasons.
    - Confirm chapter files exist.
    - Confirm glossary is updated.
    - Confirm EPUB opens structurally: mimetype, container, OPF, spine, nav/NCX as applicable.
 
-13. **Clean temporary files**
+14. **Clean temporary files**
    - After a completed run, remove disposable temp folders and Python script caches.
    - Keep review artifacts, OCR JSON, ordered Japanese text, cleaned Japanese text, glossary CSV, DOCX, and logs.
    - Do not delete `.cache/wheels`, downloaded OCR models, or `.venv` by default; they are reusable runtime assets.
@@ -184,7 +204,7 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      ```
    - Only use `-IncludeVenvPycache` for a deep cleanup when startup speed is less important than disk cleanup.
 
-14. **Agent self-check**
+15. **Agent self-check**
    - Before ending a run, generate an agent checklist:
      ```powershell
      powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step agent-checklist -OutputDir <output_dir>
@@ -201,8 +221,10 @@ output/
   00_manifest/
     manifest.json
   01_preprocessed/
+    ocr_retry/
   02_ocr_raw/
     page_0001.json
+    retry/
   03_ordered_jp/
     page_0001.txt
   04_cleaned_jp/
@@ -216,6 +238,8 @@ output/
   08_review/
     README_REVIEW.md
     low_confidence_pages.md
+    ocr_retry_report.md
+    ocr_retry_report.csv
     cleanup_warnings.md
     glossary_candidates.csv
     chapter_boundaries_review.md
@@ -273,6 +297,8 @@ This skill currently provides executable scripts for:
 
 - `scripts/book_pipeline.py scan`: image discovery, natural sorting, numbered output directory setup, and manifest creation.
 - `scripts/ocr_paddle_book.py`: PaddleOCR batch OCR, raw JSON output, simple vertical right-to-left ordering, OCR-derived page classification, and quality report generation.
+- `scripts/retry_low_confidence_ocr.py`: retry low-confidence or suspiciously short pages with enhanced variants, select the most complete result, and block unresolved pages from translation.
+- `scripts/apply_ocr_retry_review.py`: apply human acceptance decisions from the OCR retry CSV and release verified pages for translation.
 - `scripts/clean_ocr_japanese.py`: first-pass Japanese cleanup, section marker preservation, ruby-contamination warnings, and glossary candidate extraction.
 - `scripts/import_wiki_glossary.py`: import glossary candidates from a MediaWiki-compatible wiki such as Toaru HuijiWiki.
 - `scripts/deepseek_translate.py`: single reviewed text file translation with DeepSeek.

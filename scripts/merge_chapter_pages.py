@@ -16,7 +16,7 @@ PAGE_RE = re.compile(r"page_(\d+)\.txt$")
 def read_json(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def page_number(path: Path) -> int:

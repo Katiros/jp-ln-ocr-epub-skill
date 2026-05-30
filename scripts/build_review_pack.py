@@ -14,7 +14,7 @@ from typing import Any
 def read_json(path: Path) -> dict[str, Any] | None:
     if not path.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
 def copy_if_exists(src: Path, dst: Path) -> bool:

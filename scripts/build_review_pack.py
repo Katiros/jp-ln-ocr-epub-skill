@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sync_ocr_review_state import sync_output
+from write_release_inventory import generate as generate_release_inventory
 from write_review_html import generate as generate_review_html
 
 
@@ -290,6 +291,7 @@ def main() -> None:
     write_docx_index(output_dir, review_dir)
     generate_review_html(output_dir)
     write_readme(output_dir, review_dir)
+    generate_release_inventory(output_dir)
     print(review_dir)
 
 

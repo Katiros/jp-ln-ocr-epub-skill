@@ -8,6 +8,9 @@
 ```
 
 ## 优先打开哪些文件
+- `RELEASE_CONTENTS.html`
+  当前 release 的全部结果名称、数量、体积、状态与概要。
+
 - `08_review/index.html`
   推荐的人工复核首页。集中查看 OCR 阻断、长度提醒、翻译审计、章节完整性以及 Word 文件入口。
 

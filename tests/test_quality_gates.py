@@ -15,6 +15,7 @@ from retry_low_confidence_ocr import is_better, text_plausibility
 from translate_chapters_deepseek import select_glossary
 from sync_ocr_review_state import sync_report
 from write_review_html import generate
+from write_release_inventory import generate as generate_release_inventory
 
 
 class QualityGateTests(unittest.TestCase):
@@ -174,6 +175,13 @@ class QualityGateTests(unittest.TestCase):
             self.assertIn("\u81ea\u52a8\u95e8\u69db\u901a\u8fc7", index)
             self.assertIn("translation_chunk_audit.html", index)
 
+            release_html, release_json = generate_release_inventory(output)
+            self.assertTrue(release_html.exists())
+            self.assertTrue(release_json.exists())
+            self.assertIn("EPUB 尚未制作", release_html.read_text(encoding="utf-8"))
+            release_data = json.loads(release_json.read_text(encoding="utf-8"))
+            self.assertFalse(release_data["release_status"]["epub_complete"])
+            self.assertEqual(release_data["release_status"]["translation_complete"], True)
 
 if __name__ == "__main__":
     unittest.main()

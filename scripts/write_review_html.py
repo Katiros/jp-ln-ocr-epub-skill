@@ -394,6 +394,7 @@ def write_index(
 <a href="agent_self_review.json">Agent 自检 JSON</a>
 <a href="../00_manifest/manifest.json">Manifest</a>
 <a href="../README_OUTPUTS.md">输出目录说明</a>
+<a href="../RELEASE_CONTENTS.html">Release 结果清单</a>
 </div></div>"""
     )
     (review_dir / "index.html").write_text(

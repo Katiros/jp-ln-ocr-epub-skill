@@ -41,6 +41,7 @@ CHECKS = [
     ("review_chapters", "08_review/chapter_boundaries_review.md", "review-pack 后必须存在。"),
     ("review_docx_index", "08_review/docx_review_index.md", "review-pack 后必须存在。"),
     ("output_readme", "README_OUTPUTS.md", "write-readme 后必须存在。解释输出目录用途。"),
+    ("release_contents", "RELEASE_CONTENTS.html", "review-pack 后必须存在。列出当前 release 的全部结果名称与概要。"),
     ("chapters_docx", "chapters", "export-docx 后应包含 ch*.docx。"),
 ]
 

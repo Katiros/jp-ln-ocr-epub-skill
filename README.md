@@ -633,6 +633,8 @@ chapters/ch001_bilingual.docx
 会生成：
 
 ```text
+RELEASE_CONTENTS.html
+RELEASE_CONTENTS.json
 08_review/
   index.html
   ocr_retry_report.html

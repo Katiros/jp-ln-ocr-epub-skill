@@ -324,6 +324,7 @@ This skill currently provides executable scripts for:
 - `scripts/export_docx_chapter.py`: export reviewed Japanese Markdown and optional Chinese Markdown to `*_ocr.docx`, `*_zh.docx`, and `*_bilingual.docx`.
 - `scripts/build_review_pack.py`: collect human-review materials into `08_review/`.
 - `scripts/write_review_html.py`: generate the Chinese static HTML review dashboard and dedicated report pages.
+- `scripts/write_release_inventory.py`: generate the root HTML/JSON inventory of all current release artifacts.
 
 Treat DOCX chapter export, chapter merge, and EPUB packaging as later stages unless the user asks to implement them.
 

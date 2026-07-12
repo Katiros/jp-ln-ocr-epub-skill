@@ -308,6 +308,8 @@ This skill currently provides executable scripts for:
 - `scripts/ocr_paddle_book.py`: PaddleOCR batch OCR, raw JSON output, simple vertical right-to-left ordering, OCR-derived page classification, and quality report generation.
 - `scripts/retry_low_confidence_ocr.py`: retry low-confidence or suspiciously short pages with enhanced variants, select the most complete result, and block unresolved pages from translation.
 - `scripts/apply_ocr_retry_review.py`: apply human acceptance decisions from the OCR retry CSV and release verified pages for translation.
+- `scripts/apply_page_overrides.py`: apply visually reviewed page text/type decisions and synchronize retry reports.
+- `scripts/sync_ocr_review_state.py`: reconcile stale OCR retry CSV status with explicit manifest review decisions.
 - `scripts/clean_ocr_japanese.py`: first-pass Japanese cleanup, section marker preservation, ruby-contamination warnings, and glossary candidate extraction.
 - `scripts/import_wiki_glossary.py`: import glossary candidates from a MediaWiki-compatible wiki such as Toaru HuijiWiki.
 - `scripts/deepseek_translate.py`: single reviewed text file translation with DeepSeek.

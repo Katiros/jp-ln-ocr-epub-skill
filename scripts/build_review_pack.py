@@ -10,6 +10,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from sync_ocr_review_state import sync_output
+
 
 def read_json(path: Path) -> dict[str, Any] | None:
     if not path.exists():
@@ -266,6 +268,7 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     review_dir = output_dir / "08_review"
     review_dir.mkdir(parents=True, exist_ok=True)
+    sync_output(output_dir)
 
     copy_if_exists(output_dir / "logs" / "quality_report.md", review_dir / "quality_report.md")
     copy_if_exists(output_dir / "logs" / "cleanup_warnings.md", review_dir / "cleanup_warnings.md")

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ocr_paddle_book import page_stem, read_manifest, resolve_manifest, write_json, write_quality_report
+from sync_ocr_review_state import sync_output
 
 
 FIELDS = ["page", "kind", "action", "note", "text"]
@@ -65,6 +66,7 @@ def main() -> None:
         )
 
     write_json(manifest_path, manifest)
+    sync_output(output_dir, manifest_path)
     write_quality_report(output_dir, manifest, args.confidence_threshold)
     csv_path = output_dir / "logs" / "visual_ocr_overrides.csv"
     csv_path.parent.mkdir(parents=True, exist_ok=True)

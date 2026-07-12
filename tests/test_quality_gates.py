@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import csv
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,6 +12,7 @@ sys.path.insert(0, str(SCRIPTS))
 from audit_translation_chunks import audit_pair
 from retry_low_confidence_ocr import is_better, text_plausibility
 from translate_chapters_deepseek import select_glossary
+from sync_ocr_review_state import sync_report
 
 
 class QualityGateTests(unittest.TestCase):
@@ -66,6 +69,36 @@ class QualityGateTests(unittest.TestCase):
             "text_plausibility": 0.70,
         }
         self.assertFalse(is_better(noisy, baseline))
+    def test_retry_report_reconciles_explicit_manifest_review(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp_dir:
+            report = Path(temp_dir) / "ocr_retry_report.csv"
+            fields = ["page", "status", "decision", "review_note"]
+            with report.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "page": "0026",
+                        "status": "blocking_review",
+                        "decision": "",
+                        "review_note": "",
+                    }
+                )
+            pages = {
+                "0026": {
+                    "index": 26,
+                    "ocr_blocking_review": False,
+                    "ocr_retry_status": "accept",
+                    "visual_ocr_review": True,
+                    "visual_ocr_note": "checked against source image",
+                }
+            }
+            self.assertEqual(sync_report(report, pages), 1)
+            with report.open("r", encoding="utf-8-sig", newline="") as handle:
+                row = next(csv.DictReader(handle))
+            self.assertEqual(row["status"], "accepted")
+            self.assertEqual(row["decision"], "accept")
+            self.assertEqual(row["review_note"], "checked against source image")
 
 
 if __name__ == "__main__":

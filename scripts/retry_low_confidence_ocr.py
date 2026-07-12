@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import statistics
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,47 @@ from ocr_paddle_book import (
 def mean_confidence(lines: list[Any]) -> float | None:
     scores = [line.score for line in lines if line.score is not None and not math.isnan(line.score)]
     return round(sum(scores) / len(scores), 4) if scores else None
+
+JP_RANGES = (
+    (0x3040, 0x30FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xF900, 0xFAFF),
+)
+SAFE_PUNCTUATION = set(
+    "\u3001\u3002\u300c\u300d\u300e\u300f\u3010\u3011\uff08\uff09"
+    "\u2026\u2014\u30fb\u3005\u3006\u3007\uff01\uff1f\uff1a\uff1b"
+    "\uff1d\uff0f\uff0d\uff5e<>/|[]{}()'\".,!?;:+-=_%&#@*"
+)
+
+
+def is_japanese_char(char: str) -> bool:
+    code = ord(char)
+    return char in {"\u3005", "\u3006", "\u3007"} or any(
+        start <= code <= end for start, end in JP_RANGES
+    )
+
+
+def text_plausibility(text: str) -> float:
+    compact = [char for char in text if not char.isspace()]
+    if not compact:
+        return 0.0
+    japanese = sum(is_japanese_char(char) for char in compact)
+    unsafe = sum(
+        not (is_japanese_char(char) or char.isalnum() or char in SAFE_PUNCTUATION)
+        for char in compact
+    )
+    replacement = sum(char in {"\ufffd", "?"} for char in compact)
+    lines = [line.strip() for line in text.splitlines() if len(line.strip()) >= 3]
+    duplicate_fraction = 0.0
+    if lines:
+        duplicate_fraction = (len(lines) - len(set(lines))) / len(lines)
+    japanese_ratio = japanese / len(compact)
+    penalty = min(0.35, (unsafe / len(compact)) * 1.8)
+    penalty += min(0.25, max(0.0, 0.55 - japanese_ratio) * 0.7)
+    penalty += min(0.25, duplicate_fraction * 0.6)
+    penalty += min(0.15, replacement * 0.03)
+    return round(max(0.35, 1.0 - penalty), 4)
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -148,6 +190,7 @@ def evaluate_result(
     density = round(sum(box_area(line.points) for line in text_lines) / area, 6) if area else None
     kind, reason = classify_after_ocr(page, text_lines, density)
     reliability = 0.5 + 0.5 * (conf if conf is not None else 0.0)
+    plausibility = text_plausibility(text)
     return {
         "lines": lines,
         "text_lines": text_lines,
@@ -160,7 +203,8 @@ def evaluate_result(
         "text_density": density,
         "kind": kind,
         "reason": reason,
-        "score": round(chars * reliability, 3),
+        "text_plausibility": plausibility,
+        "score": round(chars * reliability * plausibility, 3),
     }
 
 
@@ -172,6 +216,13 @@ def is_better(candidate: dict[str, Any], best: dict[str, Any]) -> bool:
     meaningful_gain = max(10, round(best_chars * 0.06))
     candidate_conf = candidate["mean_confidence"] if candidate["mean_confidence"] is not None else 0.0
     best_conf = best["mean_confidence"] if best["mean_confidence"] is not None else 0.0
+    candidate_plausibility = float(candidate.get("text_plausibility", 1.0))
+    best_plausibility = float(best.get("text_plausibility", 1.0))
+    if (
+        candidate_plausibility < best_plausibility - 0.12
+        and candidate_chars < best_chars + max(50, round(best_chars * 0.50))
+    ):
+        return False
     if candidate_conf < best_conf - 0.15 and candidate_chars < best_chars + max(30, round(best_chars * 0.50)):
         return False
     if candidate_chars >= best_chars + meaningful_gain and candidate_score >= best_score * 0.88:
@@ -317,6 +368,7 @@ def main() -> None:
                 "confidence": baseline["mean_confidence"],
                 "chars": baseline["char_count"],
                 "score": baseline["score"],
+                "plausibility": baseline["text_plausibility"],
             }
         ]
         variants = save_retry_variants(Path(page["abs_path"]), retry_image_dir / stem)
@@ -330,6 +382,7 @@ def main() -> None:
                     "confidence": result["mean_confidence"],
                     "chars": result["char_count"],
                     "score": result["score"],
+                    "plausibility": result["text_plausibility"],
                 }
             )
             if is_better(result, best):

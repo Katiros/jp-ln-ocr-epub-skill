@@ -215,6 +215,9 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         ("chapter_boundaries_review.md", "章节边界检测结果的中文摘要。"),
         ("docx_review_index.md", "Word 审阅文件索引。"),
         ("quality_report.md", "OCR 质量报告原始副本。"),
+        ("translation_chunk_audit.md", "翻译分块自动审计摘要；review/fail 会阻断排版。"),
+        ("translation_chunk_audit.csv", "逐 chunk 审计指标，便于 Agent 精确定位重译。"),
+        ("agent_self_review.md", "整本 OCR、章节和翻译完整性的最终 Agent 自检。"),
     ]
     lines = [
         "# 人工复核中心",
@@ -230,6 +233,8 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         "5. 如果存在 `glossary_draft.csv`，优先复核这份初版术语表。",
         "6. 如需追溯来源，再打开 `glossary_candidates.csv` 和 `wiki_glossary_candidates.csv`。",
         "7. 打开 `docx_review_index.md`，进入 Word 文件校对 OCR 或译文。",
+        "8. 翻译完成后打开 `translation_chunk_audit.md`，确认 `review=0` 且 `fail=0`。",
+        "9. 最后打开 `agent_self_review.md`，确认没有 OCR 阻断页和缺失章节。",
         "",
         "## 文件说明",
         "",

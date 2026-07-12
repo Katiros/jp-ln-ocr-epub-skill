@@ -173,14 +173,23 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      - `Illustration Ref`
 
 10. **Translate with DeepSeek**
-   - Translate by chapter chunks, not isolated pages.
-   - Include glossary, previous context, and chapter summary where useful.
-   - Output translation plus new glossary candidates and OCR uncertainty notes.
-   - Keep literary Chinese natural, not word-for-word.
+   - Use the resumable chunk translator:
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step translate -OutputDir <output_dir>
+     ```
+   - The translator injects only glossary entries found in the current chunk.
+   - Cache reuse requires a matching source/model/prompt/glossary fingerprint; legacy cache is reused only after deterministic audit.
+   - Never bypass the automatic chunk audit after translation.
 
-11. **Stop for translation review**
-   - Ask the user to inspect translated chapters and terminology.
-   - Do not build EPUB before translation review unless explicitly requested.
+11. **Review translation before layout**
+   - Read `08_review/translation_chunk_audit.md` and `08_review/agent_self_review.md`.
+   - `warn` is trace-only; `review` and `fail` block Word/EPUB layout.
+   - Repair flagged chunks with:
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step review-translation -OutputDir <output_dir>
+     ```
+   - The repair stage must sanitize model commentary, reassemble chapters, rerun the audit, and rerun the book self-review.
+   - Do not build EPUB while any translation chunk is `review` or `fail`.
 
 12. **Build EPUB**
    - If a template EPUB is provided, unpack it and preserve CSS, fonts, metadata structure, and cover conventions.
@@ -302,6 +311,12 @@ This skill currently provides executable scripts for:
 - `scripts/clean_ocr_japanese.py`: first-pass Japanese cleanup, section marker preservation, ruby-contamination warnings, and glossary candidate extraction.
 - `scripts/import_wiki_glossary.py`: import glossary candidates from a MediaWiki-compatible wiki such as Toaru HuijiWiki.
 - `scripts/deepseek_translate.py`: single reviewed text file translation with DeepSeek.
+- `scripts/translate_chapters_deepseek.py`: resumable chapter chunk translation with relevant-term filtering, cache fingerprints, and pre-save hard-error validation.
+- `scripts/audit_translation_chunks.py`: deterministic leakage, loss, length, page-marker, OCR-note, and model-commentary audit.
+- `scripts/review_translation_chunks.py`: DeepSeek quality-model repair for hard failures and OCR-question chunks.
+- `scripts/repair_translation_chunk_split.py`: smaller-segment fallback for a chunk that still fails whole-chunk repair.
+- `scripts/sanitize_translation_chunks.py`: remove reviewer chat wrappers, restore better backups, and reassemble chapter Markdown.
+- `scripts/self_review_book.py`: combine OCR blockers, chapter presence, and chunk-audit counts into the final agent report.
 - `scripts/export_docx_chapter.py`: export reviewed Japanese Markdown and optional Chinese Markdown to `*_ocr.docx`, `*_zh.docx`, and `*_bilingual.docx`.
 - `scripts/build_review_pack.py`: collect human-review materials into `08_review/`.
 

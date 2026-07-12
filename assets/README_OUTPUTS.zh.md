@@ -41,6 +41,17 @@
 - `06_translated_zh/`  
   中文译文输出。
 
+- `06_translated_zh/chunks/`
+  分块翻译缓存。每块保留日文输入、中文输出和 JSON 元数据，用于断点续跑、问题定位和局部重译。
+
+- `08_review/translation_chunk_audit.md` 与 `translation_chunk_audit.csv`
+  自动检查漏译、日文残留、异常长度、OCR 疑问和模型说明文字。`review` 或 `fail` 必须先修复；`warn` 通常只是页码注释追溯提醒。
+
+- `08_review/agent_self_review.md`
+  Agent 对整本 OCR 阻断页、章节完整性和翻译分块状态的最终自检结论。
+
+- `08_review/`
+  OCR、振假名、章节、术语、翻译和 Word 文件的统一复核入口。
 - `chapters/`  
   给人审阅的 Word 文件。通常优先看这个目录。
 

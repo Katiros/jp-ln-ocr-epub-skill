@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+from audit_translation_chunks import audit_pair
+from retry_low_confidence_ocr import is_better, text_plausibility
+from translate_chapters_deepseek import select_glossary
+
+
+class QualityGateTests(unittest.TestCase):
+    def test_model_commentary_is_hard_failure(self) -> None:
+        source = "\u4e0a\u6761\u306f\u96fb\u8eca\u306e\u5c4b\u6839\u3067\u547b\u3044\u305f\u3002"
+        translation = "\u4ee5\u4e0b\u662f\u8fd9\u6bb5\u5185\u5bb9\u7684\u7ffb\u8bd1\uff1a\n\u4e0a\u6761\u5728\u7535\u8f66\u9876\u4e0a\u547b\u541f\u3002"
+        result = audit_pair(source, translation)
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("model_meta_commentary", result["flags"])
+
+    def test_one_long_copied_source_line_is_failure(self) -> None:
+        source = "\u4e0a\u6761\u306f" + "\u3053\u3053\u3067\u8ae6\u3081\u3066\u3044\u3089\u308c\u308b\u304b\u3002" * 12
+        result = audit_pair(source, source)
+        self.assertEqual(result["status"], "fail")
+        self.assertIn("source_lines_copied", result["flags"])
+
+    def test_page_marker_difference_is_warning_only(self) -> None:
+        source = "<!-- page 10 -->\n\u96fb\u8eca\u306f\u8d70\u308b\u3002"
+        result = audit_pair(
+            source,
+            "\u7535\u8f66\u7ee7\u7eed\u5954\u9a70\uff0c\u4e0a\u6761\u4ecd\u7136\u6ca1\u6709\u653e\u5f03\u3002",
+        )
+        self.assertEqual(result["status"], "warn")
+        self.assertEqual(result["flags"], "page_markers_changed")
+
+    def test_glossary_is_filtered_to_current_chunk(self) -> None:
+        glossary = (
+            "\u4e0a\u6761 \u2192 \u4e0a\u6761\u5f53\u9ebb\n"
+            "\u4e00\u65b9\u901a\u884c \u2192 \u4e00\u65b9\u901a\u884c\n"
+            "<ruby>\u59a8\u3052\u308b\u8005<rt>\u30b5\u30bf\u30f3</rt></ruby> \u2192 X"
+        )
+        selected = select_glossary(
+            glossary,
+            "\u4e0a\u6761\u306f\u59a8\u3052\u308b\u8005\u3092\u898b\u305f\u3002",
+        )
+        self.assertIn("\u4e0a\u6761 \u2192", selected)
+        self.assertIn("<ruby>", selected)
+        self.assertNotIn("\u4e00\u65b9\u901a\u884c", selected)
+
+    def test_ocr_plausibility_rejects_longer_noise(self) -> None:
+        good = text_plausibility("\u4e0a\u6761\u306f\u96fb\u8eca\u306e\u5c4b\u6839\u3067\u547b\u3044\u305f\u3002")
+        bad = text_plausibility("\ufffd\ufffd???@@@ abc abc abc")
+        self.assertGreater(good, bad + 0.25)
+        baseline = {
+            "char_count": 300,
+            "score": 250,
+            "mean_confidence": 0.88,
+            "text_plausibility": 0.98,
+        }
+        noisy = {
+            "char_count": 350,
+            "score": 260,
+            "mean_confidence": 0.86,
+            "text_plausibility": 0.70,
+        }
+        self.assertFalse(is_better(noisy, baseline))
+
+
+if __name__ == "__main__":
+    unittest.main()

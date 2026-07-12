@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet("doctor", "scan", "ocr", "retry-ocr", "apply-ocr-review", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
+    [ValidateSet("doctor", "scan", "ocr", "retry-ocr", "apply-ocr-review", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "translate", "audit-translation", "review-translation", "sanitize-translation", "self-review", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
     [string]$Step,
 
     [string]$Config = "assets\config.example.yaml",
@@ -12,7 +12,10 @@ param(
     [string]$ManualWikiCsv = "",
     [string]$ManualWikiText = "",
     [string]$SeedGlossary = "",
-    [switch]$UseDeepSeekGlossaryDraft
+    [switch]$UseDeepSeekGlossaryDraft,
+    [string]$TranslationModel = "deepseek-v4-flash",
+    [string]$ReviewModel = "deepseek-v4-pro",
+    [switch]$OnlyHardTranslationFailures
 )
 
 $ErrorActionPreference = "Stop"
@@ -126,6 +129,46 @@ switch ($Step) {
             --output (Join-Path $OutputDir "05_glossary\glossary_for_translation.txt") `
             --rejected-csv (Join-Path $OutputDir "05_glossary\glossary_for_translation_rejected.csv")
     }
+    "translate" {
+        if (-not $OutputDir) { throw "OutputDir is required for translate." }
+        $translationDir = Join-Path $OutputDir "06_translated_zh"
+        & $PythonExe "scripts\translate_chapters_deepseek.py" `
+            --input-dir (Join-Path $OutputDir "04_corrected_jp") `
+            --output-dir $translationDir `
+            --glossary (Join-Path $OutputDir "05_glossary\glossary_for_translation.txt") `
+            --model $TranslationModel
+        & $PythonExe "scripts\audit_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\self_review_book.py" --output-dir $OutputDir
+    }
+    "audit-translation" {
+        if (-not $OutputDir) { throw "OutputDir is required for audit-translation." }
+        & $PythonExe "scripts\audit_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\self_review_book.py" --output-dir $OutputDir
+    }
+    "review-translation" {
+        if (-not $OutputDir) { throw "OutputDir is required for review-translation." }
+        $reviewArgs = @(
+            "scripts\review_translation_chunks.py",
+            "--output-dir", $OutputDir,
+            "--glossary", (Join-Path $OutputDir "05_glossary\glossary_for_translation.txt"),
+            "--model", $ReviewModel
+        )
+        if ($OnlyHardTranslationFailures) { $reviewArgs += "--only-hard-failures" }
+        & $PythonExe @reviewArgs
+        & $PythonExe "scripts\sanitize_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\audit_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\self_review_book.py" --output-dir $OutputDir
+    }
+    "sanitize-translation" {
+        if (-not $OutputDir) { throw "OutputDir is required for sanitize-translation." }
+        & $PythonExe "scripts\sanitize_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\audit_translation_chunks.py" --output-dir $OutputDir
+        & $PythonExe "scripts\self_review_book.py" --output-dir $OutputDir
+    }
+    "self-review" {
+        if (-not $OutputDir) { throw "OutputDir is required for self-review." }
+        & $PythonExe "scripts\self_review_book.py" --output-dir $OutputDir
+    }
     "write-readme" {
         if (-not $OutputDir) { throw "OutputDir is required for write-readme." }
         & $PythonExe "scripts\write_output_readme.py" --output-dir $OutputDir
@@ -141,7 +184,7 @@ switch ($Step) {
     "export-docx" {
         if (-not $OutputDir) { throw "OutputDir is required for export-docx." }
         $prefix = "ch{0:D3}" -f $Chapter
-        $jp = Join-Path $OutputDir ("04_cleaned_jp\chapter_{0:D2}.jp.md" -f $Chapter)
+        $jp = Join-Path $OutputDir ("04_corrected_jp\chapter_{0:D2}.jp.md" -f $Chapter)
         $zh = Join-Path $OutputDir ("06_translated_zh\chapter_{0:D2}.zh.md" -f $Chapter)
         $args = @(
             "scripts\export_docx_chapter.py",

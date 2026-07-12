@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,52 @@ def build_checks(output_dir: Path) -> list[dict[str, Any]]:
         item = path_status(output_dir, relative)
         item.update({"key": key, "description": description, "status": status_label(item)})
         rows.append(item)
+    translation_dir = output_dir / "06_translated_zh"
+    if any(translation_dir.glob("chapter_*.zh.md")):
+        for key, relative, description in (
+            (
+                "translation_chunks",
+                "06_translated_zh/chunks",
+                "\u7ffb\u8bd1 chunk \u6e90\u6587\u3001\u8bd1\u6587\u548c\u7f13\u5b58\u5143\u6570\u636e\u3002",
+            ),
+            (
+                "translation_audit",
+                "08_review/translation_chunk_audit.csv",
+                "\u5206\u5757\u6f0f\u8bd1\u3001\u65e5\u6587\u6b8b\u7559\u3001\u5f02\u5e38\u957f\u5ea6\u548c\u6a21\u578b\u5957\u8bdd\u5ba1\u8ba1\u3002",
+            ),
+            (
+                "agent_self_review",
+                "08_review/agent_self_review.md",
+                "\u6574\u672c OCR \u4e0e\u7ffb\u8bd1\u7684\u6700\u7ec8\u81ea\u5ba1\u62a5\u544a\u3002",
+            ),
+        ):
+            item = path_status(output_dir, relative)
+            item.update({"key": key, "description": description, "status": status_label(item)})
+            rows.append(item)
+
+        audit_path = output_dir / "08_review" / "translation_chunk_audit.csv"
+        if audit_path.exists():
+            with audit_path.open("r", encoding="utf-8-sig", newline="") as handle:
+                audit_rows = list(csv.DictReader(handle))
+            blocked_translation = [
+                item for item in audit_rows if item.get("status") in {"review", "fail"}
+            ]
+            if blocked_translation:
+                rows.append(
+                    {
+                        "key": "translation_blocking_chunks",
+                        "path": "08_review/translation_chunk_audit.csv",
+                        "exists": True,
+                        "is_dir": False,
+                        "file_count": len(blocked_translation),
+                        "size": audit_path.stat().st_size,
+                        "status": "BLOCKED",
+                        "description": (
+                            f"\u4ecd\u6709 {len(blocked_translation)} \u4e2a\u7ffb\u8bd1 chunk "
+                            "\u5b58\u5728\u786c\u9519\u8bef\u6216\u9700\u8981\u6a21\u578b\u590d\u6838\uff0c\u7981\u6b62\u8fdb\u5165 EPUB\u3002"
+                        ),
+                    }
+                )
     review_cleanup = output_dir / "08_review" / "cleanup_warnings.md"
     for row in rows:
         if row["key"] == "cleanup_warnings" and row["status"] == "MISSING" and review_cleanup.exists():

@@ -550,6 +550,42 @@ DeepSeek 会把它当译名参考，不是字符串替换。翻译 prompt 会提
   --output 输出目录\06_translated_zh\chapter_01.zh.md `
   --glossary 输出目录\05_glossary\glossary_for_translation.txt
 ```
+#### 整本书分块翻译与自动审计
+
+整本书不要逐章手动调用单文件脚本，优先使用统一入口：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
+  -Step translate `
+  -OutputDir 输出目录
+```
+
+该步骤使用 `04_corrected_jp/chapter_*.jp.md`，逐块翻译到 `06_translated_zh/chunks/`，并自动生成：
+
+```text
+08_review/translation_chunk_audit.csv
+08_review/translation_chunk_audit.md
+08_review/agent_self_review.md
+```
+
+每个 chunk 只注入正文实际命中的术语，避免把整本大词表全部塞进提示词。缓存会记录源文、模型、提示词版本和术语指纹；源文或有效术语变化后会重新翻译。输出若出现整段日文残留、明显漏译、异常长度或模型说明文字，会自动重试且不会覆盖已有合格结果。
+
+审计结果含义：
+
+- `pass`：未发现自动规则异常。
+- `warn`：仅有页码注释数量变化等追溯警告，不阻断后续审阅。
+- `review`：存在 OCR 疑问，需要模型复核。
+- `fail`：存在漏译、日文残留、异常长度或模型套话，禁止进入 Word/EPUB。
+
+自动复核异常块：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
+  -Step review-translation `
+  -OutputDir 输出目录
+```
+
+仅重跑确定的硬错误时，加 `-OnlyHardTranslationFailures`。复核入口会依次执行模型复核、清除聊天式前后缀、重新组装章节、分块审计和总自检。
 
 ### 5. 生成中文输出说明
 

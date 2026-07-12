@@ -29,6 +29,12 @@
 - `chapters/ch001_bilingual.docx`  
   日文 OCR 与中文译文合并的双语 Word，适合对照审阅。
 
+- `chapters/ch001_sentence_bilingual.docx`
+  中日逐句对译 Word：日文句组下方紧跟现有中文译文。
+
+- `chapters/创约13_中日逐句对译.docx`
+  六章合并后的中日逐句对译稿。
+
 ## 各目录用途
 
 - `00_manifest/manifest.json`  
@@ -54,6 +60,9 @@
 
 - `06_translated_zh/chunks/`
   分块翻译缓存。每块保留日文输入、中文输出和 JSON 元数据，用于断点续跑、问题定位和局部重译。
+
+- `07_bilingual/sentence_alignment/`
+  DeepSeek Pro 生成的日中单元编号映射、逐句对齐缓存和完整性摘要。正文不由模型重新翻译。
 
 - `08_review/translation_chunk_audit.md` 与 `translation_chunk_audit.csv`
   自动检查漏译、日文残留、异常长度、OCR 疑问和模型说明文字。`review` 或 `fail` 必须先修复；`warn` 通常只是页码注释追溯提醒。

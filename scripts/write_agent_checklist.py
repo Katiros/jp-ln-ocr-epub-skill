@@ -128,6 +128,30 @@ def build_checks(output_dir: Path) -> list[dict[str, Any]]:
                         ),
                     }
                 )
+
+    alignment_summary = output_dir / "07_bilingual" / "sentence_alignment" / "alignment_summary.json"
+    if alignment_summary.exists():
+        alignment = json.loads(alignment_summary.read_text(encoding="utf-8"))
+        aligned_chapters = sorted({item.get("chapter") for item in alignment.get("chunks", [])})
+        sentence_docs = sorted((output_dir / "chapters").glob("ch*_sentence_bilingual.docx"))
+        combined_docs = sorted((output_dir / "chapters").glob("*_中日逐句对译.docx"))
+        complete = bool(alignment.get("complete")) and not alignment.get("failures")
+        status = "OK" if complete and len(sentence_docs) == len(aligned_chapters) and combined_docs else "BLOCKED"
+        rows.append(
+            {
+                "key": "sentence_bilingual",
+                "path": "07_bilingual/sentence_alignment",
+                "exists": True,
+                "is_dir": True,
+                "file_count": len(sentence_docs) + len(combined_docs),
+                "size": sum(item.stat().st_size for item in sentence_docs + combined_docs),
+                "status": status,
+                "description": (
+                    f"逐句对译：{len(aligned_chapters)} 章对齐，{len(sentence_docs)} 份章节 Word，"
+                    f"合并稿 {len(combined_docs)} 份。编号映射或 Word 不完整时阻断交付。"
+                ),
+            }
+        )
     review_cleanup = output_dir / "08_review" / "cleanup_warnings.md"
     for row in rows:
         if row["key"] == "cleanup_warnings" and row["status"] == "MISSING" and review_cleanup.exists():

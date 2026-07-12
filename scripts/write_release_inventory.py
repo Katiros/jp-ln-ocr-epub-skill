@@ -23,7 +23,7 @@ STAGE_DESCRIPTIONS = {
     "06_translated_zh": ("中文译文", "六章中文译文、65 个断点续跑 chunk 及审阅历史。"),
     "07_bilingual": ("双语输出", "双语 Markdown/HTML 等阶段性输出。"),
     "08_review": ("复核中心", "HTML 首页、OCR/翻译审计、术语、章节和质量报告。"),
-    "chapters": ("Word 审阅稿", "每章日文、中文、双语 Word，共 18 份。"),
+    "chapters": ("Word 审阅稿", "每章日文、中文、双语及逐句对译 Word。"),
     "logs": ("过程日志", "OCR 质量、重识别、振假名、校正和异常明细。"),
 }
 

@@ -7,10 +7,15 @@ import json
 import unittest
 from pathlib import Path
 
+from docx import Document
+
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from audit_translation_chunks import audit_pair
+from align_bilingual_chunks import strip_leading_title_units, validate_pairs
+from export_sentence_bilingual_docx import add_rich_text, setup_document
+from repair_bilingual_alignment import recursive_align
 from retry_low_confidence_ocr import is_better, text_plausibility
 from translate_chapters_deepseek import select_glossary
 from sync_ocr_review_state import sync_report
@@ -19,6 +24,44 @@ from write_release_inventory import generate as generate_release_inventory
 
 
 class QualityGateTests(unittest.TestCase):
+    def test_recursive_alignment_single_side_terminal(self) -> None:
+        pairs, splits = recursive_align(
+            ["jp1", "jp2", "jp3"],
+            ["zh1"],
+            "unused",
+            "unused",
+            "unused",
+            1,
+        )
+        self.assertEqual(pairs, [{"jp": [1, 2, 3], "zh": [1]}])
+        self.assertEqual(splits, [])
+
+    def test_alignment_validation_and_title_cleanup(self) -> None:
+        units = ["第一章 一変", "Magician, Witch and Wizard", "雨の音が消えた。"]
+        self.assertEqual(strip_leading_title_units(units), ["雨の音が消えた。"])
+        valid = validate_pairs(
+            {"pairs": [{"jp": [1, 2], "zh": [1]}, {"jp": [3], "zh": [2]}]},
+            3,
+            2,
+        )
+        self.assertEqual(len(valid), 2)
+        with self.assertRaises(ValueError):
+            validate_pairs({"pairs": [{"jp": [1, 1], "zh": [1]}]}, 2, 1)
+
+    def test_word_ruby_is_written_as_ooxml(self) -> None:
+        document = Document()
+        setup_document(document)
+        paragraph = document.add_paragraph(style="ZH Sentence")
+        add_rich_text(
+            paragraph,
+            "<ruby>携光者<rt>路西法</rt></ruby>",
+            "Microsoft YaHei",
+        )
+        xml = paragraph._p.xml
+        self.assertIn("w:ruby", xml)
+        self.assertIn("携光者", xml)
+        self.assertIn("路西法", xml)
+
     def test_model_commentary_is_hard_failure(self) -> None:
         source = "\u4e0a\u6761\u306f\u96fb\u8eca\u306e\u5c4b\u6839\u3067\u547b\u3044\u305f\u3002"
         translation = "\u4ee5\u4e0b\u662f\u8fd9\u6bb5\u5185\u5bb9\u7684\u7ffb\u8bd1\uff1a\n\u4e0a\u6761\u5728\u7535\u8f66\u9876\u4e0a\u547b\u541f\u3002"

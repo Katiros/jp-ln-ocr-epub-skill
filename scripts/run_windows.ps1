@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet("doctor", "scan", "ocr", "retry-ocr", "apply-ocr-review", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "translate", "audit-translation", "review-translation", "sanitize-translation", "self-review", "write-readme", "review-pack", "agent-checklist", "export-docx", "cleanup", "first-chapter-review")]
+    [ValidateSet("doctor", "scan", "ocr", "retry-ocr", "apply-ocr-review", "clean", "correct-ocr", "detect-chapters", "merge-chapters", "import-wiki-glossary", "draft-glossary", "build-translation-glossary", "translate", "audit-translation", "review-translation", "sanitize-translation", "self-review", "write-readme", "review-pack", "agent-checklist", "export-docx", "sentence-bilingual", "cleanup", "first-chapter-review")]
     [string]$Step,
 
     [string]$Config = "assets\config.example.yaml",
@@ -15,6 +15,8 @@ param(
     [switch]$UseDeepSeekGlossaryDraft,
     [string]$TranslationModel = "deepseek-v4-flash",
     [string]$ReviewModel = "deepseek-v4-pro",
+    [string]$AlignmentModel = "deepseek-v4-pro",
+    [int]$AlignmentWorkers = 3,
     [switch]$OnlyHardTranslationFailures
 )
 
@@ -179,6 +181,19 @@ switch ($Step) {
     }
     "agent-checklist" {
         if (-not $OutputDir) { throw "OutputDir is required for agent-checklist." }
+        & $PythonExe "scripts\write_agent_checklist.py" --output-dir $OutputDir
+    }
+    "sentence-bilingual" {
+        if (-not $OutputDir) { throw "OutputDir is required for sentence-bilingual." }
+        & $PythonExe "scripts\align_bilingual_chunks.py" `
+            --output-dir $OutputDir `
+            --model $AlignmentModel `
+            --workers $AlignmentWorkers
+        if ($LASTEXITCODE -ne 0) { throw "Sentence alignment failed." }
+        & $PythonExe "scripts\export_sentence_bilingual_docx.py" `
+            --output-dir $OutputDir
+        if ($LASTEXITCODE -ne 0) { throw "Sentence bilingual DOCX export failed." }
+        & $PythonExe "scripts\build_review_pack.py" --output-dir $OutputDir
         & $PythonExe "scripts\write_agent_checklist.py" --output-dir $OutputDir
     }
     "export-docx" {

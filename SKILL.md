@@ -191,19 +191,29 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
    - The repair stage must sanitize model commentary, reassemble chapters, rerun the audit, and rerun the book self-review.
    - Do not build EPUB while any translation chunk is `review` or `fail`.
 
-12. **Build EPUB**
+12. **Build sentence-aligned bilingual DOCX**
+   - Use DeepSeek Pro only for monotonic ID alignment between the existing Japanese and Chinese units; do not ask Codex to retranslate or reproduce the full book.
+   - Run:
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step sentence-bilingual -OutputDir <output_dir>
+     ```
+   - Require every Japanese and Chinese unit to appear exactly once and in order before exporting.
+   - Export one `chNNN_sentence_bilingual.docx` per chapter plus one combined book DOCX.
+   - Preserve semantic ruby as real Word ruby OOXML when present.
+
+13. **Build EPUB**
    - If a template EPUB is provided, unpack it and preserve CSS, fonts, metadata structure, and cover conventions.
    - Replace or generate XHTML chapter files.
    - Generate/refresh TOC and spine.
    - Repack using EPUB zip rules: `mimetype` must be first and uncompressed.
 
-13. **Validate**
+14. **Validate**
    - Confirm all body pages have OCR output or explicit skip reasons.
    - Confirm chapter files exist.
    - Confirm glossary is updated.
    - Confirm EPUB opens structurally: mimetype, container, OPF, spine, nav/NCX as applicable.
 
-14. **Clean temporary files**
+15. **Clean temporary files**
    - After a completed run, remove disposable temp folders and Python script caches.
    - Keep review artifacts, OCR JSON, ordered Japanese text, cleaned Japanese text, glossary CSV, DOCX, and logs.
    - Do not delete `.cache/wheels`, downloaded OCR models, or `.venv` by default; they are reusable runtime assets.
@@ -213,7 +223,7 @@ Do not rush from OCR to translation or from translation to EPUB. Use explicit re
      ```
    - Only use `-IncludeVenvPycache` for a deep cleanup when startup speed is less important than disk cleanup.
 
-15. **Agent self-check**
+16. **Agent self-check**
    - Before ending a run, generate an agent checklist:
      ```powershell
      powershell -ExecutionPolicy Bypass -File scripts/run_windows.ps1 -Step agent-checklist -OutputDir <output_dir>
@@ -322,6 +332,9 @@ This skill currently provides executable scripts for:
 - `scripts/sanitize_translation_chunks.py`: remove reviewer chat wrappers, restore better backups, and reassemble chapter Markdown.
 - `scripts/self_review_book.py`: combine OCR blockers, chapter presence, and chunk-audit counts into the final agent report.
 - `scripts/export_docx_chapter.py`: export reviewed Japanese Markdown and optional Chinese Markdown to `*_ocr.docx`, `*_zh.docx`, and `*_bilingual.docx`.
+- `scripts/align_bilingual_chunks.py`: use DeepSeek Pro to produce resumable monotonic Japanese/Chinese unit-ID mappings without retranslating text.
+- `scripts/repair_bilingual_alignment.py`: recursively split and repair one difficult alignment chunk when the normal alignment pass cannot produce complete monotonic IDs.
+- `scripts/export_sentence_bilingual_docx.py`: export sentence-aligned chapter and combined DOCX files, including Word ruby OOXML.
 - `scripts/build_review_pack.py`: collect human-review materials into `08_review/`.
 - `scripts/write_review_html.py`: generate the Chinese static HTML review dashboard and dedicated report pages.
 - `scripts/write_release_inventory.py`: generate the root HTML/JSON inventory of all current release artifacts.

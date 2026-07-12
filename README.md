@@ -624,6 +624,33 @@ chapters/ch001_bilingual.docx
 
 如果还没有中文译文，可以先只导出 OCR Word，用来校对日文。
 
+### 6.1. 生成中日逐句对译 Word
+
+逐句版采用“日文一句（或一个跨行句组）→ 中文对应句 → 下一组”的顺序，结构参考人工样稿。它不会重新翻译正文：DeepSeek Pro 只负责返回现有日文单元与现有中文单元的编号映射，本地脚本验证编号完整性后回填原文，并生成 Word。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run_windows.ps1 `
+  -Step sentence-bilingual `
+  -OutputDir 输出目录
+```
+
+输出包括：
+
+```text
+07_bilingual/sentence_alignment/                    逐 chunk 对齐缓存与报告
+chapters/ch001_sentence_bilingual.docx              每章逐句对译稿
+chapters/创约13_中日逐句对译.docx                    六章合并稿
+```
+
+若总摘要报告某个块对齐失败，可只修复该块，再重新执行 `sentence-bilingual`。修复器会用 DeepSeek 做较小范围的语义边界判断，并在一侧只剩一个单元时使用唯一合法的确定性映射：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\repair_bilingual_alignment.py `
+  --output-dir "D:\book_output" --chapter 3 --chunk 2 --retries 1
+```
+
+普通 ruby 会作为 Word 上方注音写入 OOXML；语义型 ruby 也会保留“正文 + 上方释义”的结构。对齐默认使用 `deepseek-v4-pro`，大段语义判断不由 Codex 重复处理。
+
 ### 7. 生成“人工复核中心”
 
 ```powershell

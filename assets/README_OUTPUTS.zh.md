@@ -8,6 +8,14 @@
 ```
 
 ## 优先打开哪些文件
+- `08_review/index.html`
+  推荐的人工复核首页。集中查看 OCR 阻断、长度提醒、翻译审计、章节完整性以及 Word 文件入口。
+
+- `08_review/ocr_retry_report.html`
+  OCR 重识别与视觉复核的逐页明细。
+
+- `08_review/translation_chunk_audit.html`
+  翻译分块的漏译、日文残留、异常长度和模型套话检查。
 
 - `chapters/ch001_ocr.docx`  
   第一章 OCR 日文稿，用于人工校对 OCR。

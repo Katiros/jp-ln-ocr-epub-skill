@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sync_ocr_review_state import sync_output
+from write_review_html import generate as generate_review_html
 
 
 def read_json(path: Path) -> dict[str, Any] | None:
@@ -217,6 +218,10 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         ("chapter_boundaries_review.md", "章节边界检测结果的中文摘要。"),
         ("docx_review_index.md", "Word 审阅文件索引。"),
         ("quality_report.md", "OCR 质量报告原始副本。"),
+        ("index.html", "推荐的人工复核首页，集中展示 OCR、翻译、章节和 Word 状态。"),
+        ("ocr_retry_report.html", "OCR 重识别与视觉复核 HTML 明细。"),
+        ("translation_chunk_audit.html", "翻译 chunk 自动审计 HTML 明细。"),
+        ("agent_self_review.html", "整本书 Agent 自检 HTML 版。"),
         ("translation_chunk_audit.md", "翻译分块自动审计摘要；review/fail 会阻断排版。"),
         ("translation_chunk_audit.csv", "逐 chunk 审计指标，便于 Agent 精确定位重译。"),
         ("agent_self_review.md", "整本 OCR、章节和翻译完整性的最终 Agent 自检。"),
@@ -228,15 +233,14 @@ def write_readme(output_dir: Path, review_dir: Path) -> None:
         "",
         "## 建议审阅顺序",
         "",
-        "1. 打开 `low_confidence_pages.md`，先看低置信度和异常页面。",
-        "2. 打开 `ocr_retry_report.md`，确认没有仍标为 `blocking_review` 的正文页。",
-        "3. 打开 `cleanup_warnings.md`，检查疑似 ruby 混入和异常 OCR 行。",
-        "4. 打开 `chapter_boundaries_review.md`，确认章节边界是否正确。",
-        "5. 如果存在 `glossary_draft.csv`，优先复核这份初版术语表。",
-        "6. 如需追溯来源，再打开 `glossary_candidates.csv` 和 `wiki_glossary_candidates.csv`。",
-        "7. 打开 `docx_review_index.md`，进入 Word 文件校对 OCR 或译文。",
-        "8. 翻译完成后打开 `translation_chunk_audit.md`，确认 `review=0` 且 `fail=0`。",
-        "9. 最后打开 `agent_self_review.md`，确认没有 OCR 阻断页和缺失章节。",
+        "1. 优先打开 `index.html`，先看自动门槛和整本书总览。",
+        "2. 打开 `ocr_retry_report.html`，确认没有仍标为 `blocking_review` 的正文页。",
+        "3. 打开 `translation_chunk_audit.html`，确认 `review=0` 且 `fail=0`。",
+        "4. 打开 `agent_self_review.html`，确认没有 OCR 阻断页和缺失章节。",
+        "5. 需要追溯时，再看 `low_confidence_pages.md`、`cleanup_warnings.md` 和 CSV 原始数据。",
+        "6. 打开 `chapter_boundaries_review.md`，确认章节边界是否正确。",
+        "7. 如果存在 `glossary_draft.csv`，复核初版术语表。",
+        "8. 打开 `docx_review_index.md`，进入 Word 文件校对 OCR 或译文。",
         "",
         "## 文件说明",
         "",
@@ -284,6 +288,7 @@ def main() -> None:
     write_chapter_summary(output_dir, review_dir)
     write_glossary_review(output_dir, review_dir)
     write_docx_index(output_dir, review_dir)
+    generate_review_html(output_dir)
     write_readme(output_dir, review_dir)
     print(review_dir)
 

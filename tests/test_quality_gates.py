@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import csv
 import tempfile
+import json
 import unittest
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from audit_translation_chunks import audit_pair
 from retry_low_confidence_ocr import is_better, text_plausibility
 from translate_chapters_deepseek import select_glossary
 from sync_ocr_review_state import sync_report
+from write_review_html import generate
 
 
 class QualityGateTests(unittest.TestCase):
@@ -99,6 +101,78 @@ class QualityGateTests(unittest.TestCase):
             self.assertEqual(row["status"], "accepted")
             self.assertEqual(row["decision"], "accept")
             self.assertEqual(row["review_note"], "checked against source image")
+    def test_html_review_reports_are_generated(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp_dir:
+            output = Path(temp_dir)
+            review = output / "08_review"
+            manifest_dir = output / "00_manifest"
+            manifest_dir.mkdir()
+            review.mkdir()
+            (manifest_dir / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "pages": [
+                            {
+                                "index": 1,
+                                "kind": "body",
+                                "ocr_blocking_review": False,
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (review / "agent_self_review.json").write_text(
+                json.dumps(
+                    {
+                        "chapters": [
+                            {
+                                "chapter": "chapter_01",
+                                "jp": {"chars": 100},
+                                "zh": {
+                                    "exists": True,
+                                    "chars": 90,
+                                    "kana_count": 0,
+                                    "ocr_note_count": 0,
+                                },
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (review / "ocr_retry_report.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            ) as handle:
+                writer = csv.DictWriter(handle, fieldnames=["page", "status"])
+                writer.writeheader()
+                writer.writerow({"page": "0001", "status": "accepted"})
+            with (review / "translation_chunk_audit.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            ) as handle:
+                writer = csv.DictWriter(
+                    handle,
+                    fieldnames=["chapter", "chunk", "status", "flags"],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "chapter": "chapter_01",
+                        "chunk": "chunk_0001",
+                        "status": "pass",
+                        "flags": "",
+                    }
+                )
+            paths = generate(output)
+            self.assertEqual(len(paths), 4)
+            for path in paths:
+                content = path.read_text(encoding="utf-8")
+                self.assertIn("<!doctype html>", content)
+                self.assertIn('lang="zh-CN"', content)
+                self.assertGreater(len(content), 1000)
+            index = (review / "index.html").read_text(encoding="utf-8")
+            self.assertIn("\u81ea\u52a8\u95e8\u69db\u901a\u8fc7", index)
+            self.assertIn("translation_chunk_audit.html", index)
 
 
 if __name__ == "__main__":

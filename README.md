@@ -634,6 +634,10 @@ chapters/ch001_bilingual.docx
 
 ```text
 08_review/
+  index.html
+  ocr_retry_report.html
+  translation_chunk_audit.html
+  agent_self_review.html
   README_REVIEW.md
   low_confidence_pages.md
   cleanup_warnings.md
@@ -645,7 +649,8 @@ chapters/ch001_bilingual.docx
 之后人工审阅时，优先打开：
 
 ```text
-08_review/README_REVIEW.md
+08_review/index.html
+（无法打开 HTML 时再看 README_REVIEW.md）
 ```
 
 ### 8. 一键生成第一章 OCR 审阅包

@@ -276,6 +276,8 @@ output/
 Use Simplified Chinese for user-facing review artifacts by default:
 
 - `README_OUTPUTS.md`
+- `08_review/index.html` and the dedicated OCR/translation/self-review HTML reports
+- Prefer HTML as the human review entry point; retain Markdown/CSV/JSON for traceability and agent use.
 - `quality_report.md`
 - `cleanup_warnings.md`
 - DOCX headings and review notes
@@ -321,6 +323,7 @@ This skill currently provides executable scripts for:
 - `scripts/self_review_book.py`: combine OCR blockers, chapter presence, and chunk-audit counts into the final agent report.
 - `scripts/export_docx_chapter.py`: export reviewed Japanese Markdown and optional Chinese Markdown to `*_ocr.docx`, `*_zh.docx`, and `*_bilingual.docx`.
 - `scripts/build_review_pack.py`: collect human-review materials into `08_review/`.
+- `scripts/write_review_html.py`: generate the Chinese static HTML review dashboard and dedicated report pages.
 
 Treat DOCX chapter export, chapter merge, and EPUB packaging as later stages unless the user asks to implement them.
 

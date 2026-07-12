@@ -28,6 +28,7 @@ CHECKS = [
     ("translation_glossary", "05_glossary/glossary_for_translation.txt", "build-translation-glossary 后应存在。DeepSeek 翻译优先使用它。"),
     ("chapter_boundaries", "00_manifest/chapter_boundaries.json", "detect-chapters 后应存在。"),
     ("review_readme", "08_review/README_REVIEW.md", "review-pack 后必须存在。人工复核入口。"),
+    ("review_html", "08_review/index.html", "review-pack 后必须存在。人工复核优先打开的 HTML 首页。"),
     ("review_low_confidence", "08_review/low_confidence_pages.md", "review-pack 后必须存在。"),
     ("review_ocr_retry", "08_review/ocr_retry_report.md", "review-pack 后应存在。确认没有 `blocking_review` 页面后才可翻译。"),
     ("review_cleanup_warnings", "08_review/cleanup_warnings.md", "review-pack 后必须存在。"),
